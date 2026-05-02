@@ -1,0 +1,167 @@
+import { Router, type IRouter, type Request, type Response } from "express";
+import {
+  loginUser,
+  logoutToken,
+  createUser,
+  countUsers,
+  verifyPassword,
+  hashPassword,
+} from "../services/auth";
+import { requireAuth } from "../middlewares/auth";
+import { db, usersTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { logEvent } from "../monitoring/logger";
+
+const router: IRouter = Router();
+
+const SESSION_COOKIE = "noc_token";
+const COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
+function setSessionCookie(res: Response, token: string): void {
+  res.cookie(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env["NODE_ENV"] === "production",
+    maxAge: COOKIE_MAX_AGE,
+    path: "/",
+  });
+}
+
+function clearSessionCookie(res: Response): void {
+  res.clearCookie(SESSION_COOKIE, { path: "/" });
+}
+
+router.get("/auth/setup-status", async (_req, res) => {
+  try {
+    const total = await countUsers();
+    res.json({ setupRequired: total === 0 });
+  } catch {
+    res.status(500).json({ error: "internal_error" });
+  }
+});
+
+router.post("/auth/setup", async (req, res) => {
+  try {
+    const total = await countUsers();
+    if (total > 0) {
+      return res.status(409).json({ error: "already_setup", message: "System is already configured" });
+    }
+
+    const { firstName, lastName, displayName, email, username, password } = req.body as {
+      firstName?: string;
+      lastName?: string;
+      displayName?: string;
+      email?: string;
+      username?: string;
+      password?: string;
+    };
+
+    if (!firstName?.trim() || !lastName?.trim() || !email?.trim() || !username?.trim() || !password) {
+      return res.status(400).json({ error: "missing_fields", message: "All fields are required" });
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({ error: "invalid_email", message: "Invalid email address" });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({ error: "weak_password", message: "Password must be at least 8 characters" });
+    }
+
+    const user = await createUser({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      displayName: displayName?.trim() || undefined,
+      email: email.trim(),
+      username: username.trim(),
+      password,
+      role: "admin",
+      isFounder: true,
+      status: "active",
+    });
+
+    const loginResult = await loginUser(username.trim(), password);
+    if (!loginResult) {
+      return res.status(500).json({ error: "auto_login_failed", message: "Account created but auto-login failed" });
+    }
+
+    setSessionCookie(res, loginResult.token);
+    logEvent("info", "system", `Founder setup completed: ${user.username}`);
+    return res.status(201).json({ user: loginResult.user, token: loginResult.token });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("unique") || msg.includes("duplicate")) {
+      return res.status(409).json({ error: "conflict", message: "Email or username already exists" });
+    }
+    return res.status(500).json({ error: "internal_error" });
+  }
+});
+
+router.post("/auth/login", async (req, res) => {
+  try {
+    const { username, password } = req.body as { username?: string; password?: string };
+    if (!username?.trim() || !password) {
+      return res.status(400).json({ error: "missing_fields", message: "Username/email and password are required" });
+    }
+
+    const result = await loginUser(username.trim(), password);
+    if (!result) {
+      logEvent("warn", "system", `Failed login attempt: ${username.trim()}`);
+      return res.status(401).json({ error: "invalid_credentials", message: "Invalid username/email or password." });
+    }
+
+    setSessionCookie(res, result.token);
+    logEvent("info", "system", `Login success: ${result.user.username}`);
+    return res.json({ user: result.user, token: result.token });
+  } catch {
+    return res.status(500).json({ error: "internal_error" });
+  }
+});
+
+router.post("/auth/logout", requireAuth, async (req: Request, res: Response) => {
+  const token =
+    req.cookies?.["noc_token"] ??
+    req.headers.authorization?.replace("Bearer ", "") ?? "";
+  if (token) await logoutToken(token).catch(() => {});
+  clearSessionCookie(res);
+  if (req.user) logEvent("info", "system", `Logout: ${req.user.username}`);
+  return res.json({ success: true });
+});
+
+router.get("/auth/me", requireAuth, (req: Request, res: Response) => {
+  return res.json({ user: req.user });
+});
+
+router.post("/auth/change-password", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const { currentPassword, newPassword } = req.body as {
+      currentPassword?: string;
+      newPassword?: string;
+    };
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: "missing_fields", message: "Both current and new password are required" });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: "weak_password", message: "Password must be at least 8 characters" });
+    }
+
+    const [userRow] = await db.select().from(usersTable).where(eq(usersTable.id, req.user!.id)).limit(1);
+    if (!userRow) return res.status(404).json({ error: "user_not_found" });
+
+    const ok = await verifyPassword(currentPassword, userRow.passwordHash);
+    if (!ok) return res.status(401).json({ error: "wrong_password", message: "Current password is incorrect" });
+
+    const newHash = await hashPassword(newPassword);
+    await db.update(usersTable)
+      .set({ passwordHash: newHash, updatedAt: new Date() })
+      .where(eq(usersTable.id, req.user!.id));
+
+    logEvent("info", "system", `Password changed: ${req.user!.username}`);
+    return res.json({ success: true });
+  } catch {
+    return res.status(500).json({ error: "internal_error" });
+  }
+});
+
+export default router;
