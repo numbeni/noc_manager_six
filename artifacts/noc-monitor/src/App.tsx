@@ -8,6 +8,7 @@ import { ThemeBridge } from "@/theme/ThemeBridge";
 import NotFound from "@/pages/not-found";
 import { Layout } from "@/components/layout";
 import { AuthProvider, useAuth } from "@/contexts/auth";
+import { NotificationsProvider } from "@/contexts/notifications";
 import LoginPage from "@/pages/login";
 import SetupPage from "@/pages/setup";
 
@@ -25,6 +26,7 @@ import DnsPerformancePage from "@/pages/dns-performance";
 import SettingsPage from "@/pages/settings";
 import ProfilePage from "@/pages/profile";
 import UsersPage from "@/pages/users";
+import AuditLogPage from "@/pages/audit-log";
 
 const queryClient = new QueryClient();
 
@@ -72,6 +74,9 @@ function Router() {
         <Route path="/users">
           {isAdmin ? <UsersPage /> : <Redirect to="/" />}
         </Route>
+        <Route path="/audit-log">
+          {isAdmin ? <AuditLogPage /> : <Redirect to="/" />}
+        </Route>
         <Route component={NotFound} />
       </Switch>
     </Layout>
@@ -94,9 +99,11 @@ function App() {
           <AuthProvider>
             <TooltipProvider>
               <ThemeBridge />
-              <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-                <AppInner />
-              </WouterRouter>
+              <NotificationsProvider>
+                <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+                  <AppInner />
+                </WouterRouter>
+              </NotificationsProvider>
               <Toaster />
             </TooltipProvider>
           </AuthProvider>

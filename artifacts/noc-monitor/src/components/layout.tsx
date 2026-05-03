@@ -21,7 +21,9 @@ import {
   Users,
   LogOut,
   ChevronDown,
+  ShieldCheck,
 } from "lucide-react";
+import { NotificationButton } from "@/components/notification-button";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -112,6 +114,7 @@ export function Layout({ children }: LayoutProps) {
 
   if (user?.role === "admin" || user?.role === "founder") {
     navItems.push({ href: "/users", label: t("nav.users"), icon: Users });
+    navItems.push({ href: "/audit-log", label: t("nav.auditLog"), icon: ShieldCheck });
   }
 
   const collapseLabel = collapsed ? t("sidebar.expand") : t("sidebar.collapse");
@@ -263,6 +266,8 @@ export function Layout({ children }: LayoutProps) {
 
         {/* Top bar */}
         <div className="h-10 flex-shrink-0 border-b border-border/50 bg-background/80 backdrop-blur-sm flex items-center justify-end gap-1 px-3">
+          <NotificationButton />
+
           <Tooltip>
             <TooltipTrigger asChild>
               <button

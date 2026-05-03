@@ -11,6 +11,7 @@ import { requireAuth } from "../middlewares/auth";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { logEvent } from "../monitoring/logger";
+import { writeAudit } from "../services/audit";
 
 const router: IRouter = Router();
 
@@ -88,6 +89,10 @@ router.post("/auth/setup", async (req, res) => {
 
     setSessionCookie(res, loginResult.token);
     logEvent("info", "system", `Founder setup completed: ${user.username}`);
+    void writeAudit({
+      actorId: user.id, actorUsername: user.username, actorRole: "founder",
+      action: "founder_setup", resource: "system", req,
+    });
     return res.status(201).json({ user: loginResult.user, token: loginResult.token });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -108,11 +113,19 @@ router.post("/auth/login", async (req, res) => {
     const result = await loginUser(username.trim(), password);
     if (!result) {
       logEvent("warn", "system", `Failed login attempt: ${username.trim()}`);
+      void writeAudit({
+        actorUsername: username.trim(), action: "login", resource: "session",
+        result: "failure", req,
+      });
       return res.status(401).json({ error: "invalid_credentials", message: "Invalid username/email or password." });
     }
 
     setSessionCookie(res, result.token);
     logEvent("info", "system", `Login success: ${result.user.username}`);
+    void writeAudit({
+      actorId: result.user.id, actorUsername: result.user.username, actorRole: result.user.role,
+      action: "login", resource: "session", result: "success", req,
+    });
     return res.json({ user: result.user, token: result.token });
   } catch {
     return res.status(500).json({ error: "internal_error" });
@@ -125,7 +138,13 @@ router.post("/auth/logout", requireAuth, async (req: Request, res: Response) => 
     req.headers.authorization?.replace("Bearer ", "") ?? "";
   if (token) await logoutToken(token).catch(() => {});
   clearSessionCookie(res);
-  if (req.user) logEvent("info", "system", `Logout: ${req.user.username}`);
+  if (req.user) {
+    logEvent("info", "system", `Logout: ${req.user.username}`);
+    void writeAudit({
+      actorId: req.user.id, actorUsername: req.user.username, actorRole: req.user.role,
+      action: "logout", resource: "session", req,
+    });
+  }
   return res.json({ success: true });
 });
 
@@ -150,7 +169,14 @@ router.post("/auth/change-password", requireAuth, async (req: Request, res: Resp
     if (!userRow) return res.status(404).json({ error: "user_not_found" });
 
     const ok = await verifyPassword(currentPassword, userRow.passwordHash);
-    if (!ok) return res.status(401).json({ error: "wrong_password", message: "Current password is incorrect" });
+    if (!ok) {
+      void writeAudit({
+        actorId: req.user!.id, actorUsername: req.user!.username, actorRole: req.user!.role,
+        action: "change_password", resource: "user", resourceId: String(req.user!.id),
+        result: "failure", details: { reason: "wrong_current_password" }, req,
+      });
+      return res.status(401).json({ error: "wrong_password", message: "Current password is incorrect" });
+    }
 
     const newHash = await hashPassword(newPassword);
     await db.update(usersTable)
@@ -158,6 +184,11 @@ router.post("/auth/change-password", requireAuth, async (req: Request, res: Resp
       .where(eq(usersTable.id, req.user!.id));
 
     logEvent("info", "system", `Password changed: ${req.user!.username}`);
+    void writeAudit({
+      actorId: req.user!.id, actorUsername: req.user!.username, actorRole: req.user!.role,
+      action: "change_password", resource: "user", resourceId: String(req.user!.id),
+      result: "success", req,
+    });
     return res.json({ success: true });
   } catch {
     return res.status(500).json({ error: "internal_error" });

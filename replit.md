@@ -64,18 +64,40 @@ The project is structured as a pnpm monorepo.
 - `morteza` / `NOCAdmin2024!` — admin
 - `mahdi` — operator
 
+## Audit Log System
+- `lib/db/src/schema/sites.ts` — `auditLogsTable` added: id, timestamp, actorId, actorUsername, actorRole, action, resource, resourceId, details (JSON), ipAddress, userAgent, result
+- `artifacts/api-server/src/services/audit.ts` — `writeAudit()`, `auditFromRequest()`, `queryAuditLogs()` helpers
+- `artifacts/api-server/src/routes/audit.ts` — `GET /api/audit-logs` (admin/founder only, paginated + filters)
+- Hooked into: auth.ts (login/logout/setup/change-password), users.ts (CRUD), settings.ts (update_settings)
+- Frontend: `artifacts/noc-monitor/src/pages/audit-log.tsx` — table with search, action/resource/result filters, pagination
+- Nav: sidebar shows "Audit Log" for admin/founder roles only
+
+## Browser Notification System
+- `artifacts/api-server/src/routes/notifications.ts` — `GET /api/notifications/recent` (incidents last 24h), `GET /api/notifications/stream` (SSE)
+- `artifacts/noc-monitor/src/contexts/notifications.tsx` — NotificationsProvider: polls `/api/notifications/recent` every 30s, manages `NotifPrefs` in localStorage (`noc.notif.prefs`), fires browser Notification API when permission granted
+- `artifacts/noc-monitor/src/components/notification-button.tsx` — Bell icon in topbar with unread badge, dropdown showing recent incidents
+- Settings page — BrowserNotificationsSection: enable/disable, permission status + request button, severity filter toggles, sound toggle
+- Prefs stored in `localStorage` keys: `noc.notif.prefs`, `noc.notif.lastSeen`
+
 ## Key Files
 - `lib/db/src/schema/users.ts` — users and sessions schema (includes isFounder boolean)
+- `lib/db/src/schema/sites.ts` — all main tables + auditLogsTable
 - `artifacts/api-server/src/services/auth.ts` — hashPassword, verifyPassword, loginUser, validateToken, createUser, updateUser
+- `artifacts/api-server/src/services/audit.ts` — audit log write + query
 - `artifacts/api-server/src/middlewares/auth.ts` — requireAuth (cookie-first), requireRole (rank-based)
-- `artifacts/api-server/src/routes/auth.ts` — setup, login, logout, me, change-password
-- `artifacts/api-server/src/routes/users.ts` — CRUD (founder-protected)
+- `artifacts/api-server/src/routes/auth.ts` — setup, login, logout, me, change-password (+ audit hooks)
+- `artifacts/api-server/src/routes/users.ts` — CRUD (founder-protected) (+ audit hooks)
+- `artifacts/api-server/src/routes/audit.ts` — audit log API
+- `artifacts/api-server/src/routes/notifications.ts` — SSE stream + recent incidents
 - `artifacts/noc-monitor/src/contexts/auth.tsx` — cookie-based auth context (no localStorage)
+- `artifacts/noc-monitor/src/contexts/notifications.tsx` — browser notification context
 - `artifacts/noc-monitor/src/pages/setup.tsx` — founder setup page
 - `artifacts/noc-monitor/src/pages/login.tsx` — login page
 - `artifacts/noc-monitor/src/pages/users.tsx` — user management (reset password, toggle status)
 - `artifacts/noc-monitor/src/pages/profile.tsx` — profile + change password
-- `artifacts/noc-monitor/src/components/layout.tsx` — sidebar + user dropdown
+- `artifacts/noc-monitor/src/pages/audit-log.tsx` — audit log viewer (admin/founder only)
+- `artifacts/noc-monitor/src/components/layout.tsx` — sidebar + user dropdown + notification bell
+- `artifacts/noc-monitor/src/components/notification-button.tsx` — bell icon with unread badge
 - `artifacts/noc-monitor/src/i18n/translations.ts` — EN + FA translations
 - `artifacts/api-server/src/monitoring/engine.ts` — monitoring scheduler
 - `artifacts/api-server/src/routes/dns-performance.ts` — DNS performance analytics

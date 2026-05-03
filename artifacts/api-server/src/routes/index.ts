@@ -12,6 +12,8 @@ import monitorRouter from "./monitor";
 import settingsRouter from "./settings";
 import authRouter from "./auth";
 import usersRouter from "./users";
+import auditRouter from "./audit";
+import notificationsRouter from "./notifications";
 
 const router: IRouter = Router();
 
@@ -28,5 +30,7 @@ router.use(adminRouter);
 router.use(monitorRouter);
 router.use(settingsRouter);
 router.use(usersRouter);
+router.use(auditRouter);
+router.use(notificationsRouter);
 
 export default router;

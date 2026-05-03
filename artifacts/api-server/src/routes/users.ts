@@ -9,6 +9,7 @@ import {
 } from "../services/auth";
 import { requireAuth, requireRole } from "../middlewares/auth";
 import { logEvent } from "../monitoring/logger";
+import { writeAudit } from "../services/audit";
 
 const router: IRouter = Router();
 
@@ -60,6 +61,11 @@ router.post("/users", requireRole("admin"), async (req: Request, res: Response) 
     });
 
     logEvent("info", "system", `User created: ${user.username} (${finalRole}) by ${req.user?.username}`);
+    void writeAudit({
+      actorId: req.user?.id, actorUsername: req.user?.username, actorRole: req.user?.role,
+      action: "create_user", resource: "user", resourceId: String(user.id),
+      details: { username: user.username, role: finalRole }, req,
+    });
     return res.status(201).json(user);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -145,6 +151,11 @@ router.put("/users/:id", requireAuth, async (req: Request, res: Response) => {
     const user = await updateUser(id, updateData);
     if (!user) return res.status(404).json({ error: "not_found" });
     logEvent("info", "system", `User updated: ${user.username} by ${req.user?.username}`);
+    void writeAudit({
+      actorId: req.user?.id, actorUsername: req.user?.username, actorRole: req.user?.role,
+      action: "update_user", resource: "user", resourceId: String(id),
+      details: { targetUsername: target.username, changed: Object.keys(updateData).filter(k => k !== "password") }, req,
+    });
     return res.json(user);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -175,6 +186,11 @@ router.delete("/users/:id", requireRole("admin"), async (req: Request, res: Resp
     if (!deleted) return res.status(404).json({ error: "not_found" });
 
     logEvent("info", "system", `User deleted: ${target.username} by ${req.user?.username}`);
+    void writeAudit({
+      actorId: req.user?.id, actorUsername: req.user?.username, actorRole: req.user?.role,
+      action: "delete_user", resource: "user", resourceId: String(id),
+      details: { targetUsername: target.username, targetRole: target.role }, req,
+    });
     return res.json({ success: true });
   } catch {
     return res.status(500).json({ error: "internal_error" });

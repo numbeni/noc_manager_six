@@ -266,3 +266,32 @@ export type IncidentNote = typeof incidentNotesTable.$inferSelect;
 export type InsertIncidentNote = typeof incidentNotesTable.$inferInsert;
 export type TelegramAlert = typeof telegramAlertsTable.$inferSelect;
 export type InsertTelegramAlert = typeof telegramAlertsTable.$inferInsert;
+
+export const auditLogsTable = pgTable(
+  "audit_logs",
+  {
+    id: serial("id").primaryKey(),
+    timestamp: timestamp("timestamp", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    actorId: integer("actor_id"),
+    actorUsername: text("actor_username"),
+    actorRole: text("actor_role"),
+    action: text("action").notNull(),
+    resource: text("resource").notNull(),
+    resourceId: text("resource_id"),
+    details: text("details"),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    result: text("result").notNull().default("success"),
+  },
+  (t) => ({
+    timestampIdx: index("audit_logs_timestamp_idx").on(t.timestamp),
+    actorIdx: index("audit_logs_actor_idx").on(t.actorId),
+    actionIdx: index("audit_logs_action_idx").on(t.action),
+    resourceIdx: index("audit_logs_resource_idx").on(t.resource),
+  }),
+);
+
+export type AuditLog = typeof auditLogsTable.$inferSelect;
+export type InsertAuditLog = typeof auditLogsTable.$inferInsert;

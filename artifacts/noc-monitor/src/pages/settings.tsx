@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNotifications } from "@/contexts/notifications";
 import { formatDistanceToNow } from "date-fns";
 import {
   useGetNextcloudTalkStatus,
@@ -653,9 +654,125 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      {/* ── Browser Notifications ────────────────────────────────────────── */}
+      <BrowserNotificationsSection />
+
       {/* ── DNS Resolvers ────────────────────────────────────────────────── */}
       <DnsResolversSection />
     </div>
+  );
+}
+
+function BrowserNotificationsSection() {
+  const { t } = useT();
+  const { prefs, setPrefs, permission, requestPermission } = useNotifications();
+
+  type Sev = "critical" | "warning" | "info";
+  const severities: Sev[] = ["critical", "warning", "info"];
+
+  const toggleSev = (sev: Sev) => {
+    const cur = new Set<Sev>(prefs.severity as Sev[]);
+    if (cur.has(sev)) {
+      if (cur.size === 1) return;
+      cur.delete(sev);
+    } else {
+      cur.add(sev);
+    }
+    setPrefs({ ...prefs, severity: Array.from(cur) });
+  };
+
+  const permissionLabel = () => {
+    if (permission === "unsupported") return t("settings.notif.permissionUnsupported");
+    if (permission === "granted") return t("settings.notif.permissionGranted");
+    if (permission === "denied") return t("settings.notif.permissionDenied");
+    return t("settings.notif.permissionDefault");
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Bell className="h-5 w-5" /> {t("settings.notif.section")}
+        </CardTitle>
+        <CardDescription>{t("settings.notif.desc")}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <div className="flex items-center justify-between">
+          <div className="space-y-0.5">
+            <Label className="text-sm font-medium">{t("settings.notif.enable")}</Label>
+            <p className="text-xs text-muted-foreground">{t("settings.notif.desc")}</p>
+          </div>
+          <Switch
+            checked={prefs.enabled}
+            onCheckedChange={(v) => setPrefs({ ...prefs, enabled: v })}
+            disabled={permission === "unsupported"}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label className="text-sm font-medium">{t("settings.notif.permission")}</Label>
+              <p className="text-xs text-muted-foreground">{permissionLabel()}</p>
+            </div>
+            {permission !== "unsupported" && permission !== "granted" && permission !== "denied" && (
+              <Button size="sm" variant="outline" onClick={requestPermission}>
+                {t("settings.notif.requestBtn")}
+              </Button>
+            )}
+            {permission === "granted" && (
+              <Badge className="bg-green-500/15 text-green-600 dark:text-green-400 border-0">
+                <CheckCircle2 className="h-3 w-3 me-1" />
+                {t("settings.notif.permissionGranted")}
+              </Badge>
+            )}
+            {permission === "denied" && (
+              <Badge variant="destructive" className="border-0">
+                <XCircle className="h-3 w-3 me-1" />
+                {t("settings.notif.permissionDenied")}
+              </Badge>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">{t("settings.notif.severities")}</Label>
+          <div className="flex gap-2 flex-wrap">
+            {severities.map((sev) => {
+              const active = (prefs.severity as string[]).includes(sev);
+              return (
+                <button
+                  key={sev}
+                  type="button"
+                  onClick={() => toggleSev(sev)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                    active
+                      ? sev === "critical"
+                        ? "bg-destructive/20 text-destructive border-destructive/40"
+                        : sev === "warning"
+                          ? "bg-yellow-500/20 text-yellow-600 dark:text-yellow-400 border-yellow-500/40"
+                          : "bg-blue-500/20 text-blue-600 dark:text-blue-400 border-blue-500/40"
+                      : "bg-muted text-muted-foreground border-border"
+                  }`}
+                >
+                  {t(`severity.${sev}`)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div className="space-y-0.5">
+            <Label className="text-sm font-medium">{t("settings.notif.sound")}</Label>
+          </div>
+          <Switch
+            checked={prefs.sound}
+            onCheckedChange={(v) => setPrefs({ ...prefs, sound: v })}
+          />
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

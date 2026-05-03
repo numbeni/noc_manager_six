@@ -7,6 +7,7 @@ import {
 } from "../services/settings";
 import { restartMonitoringScheduler } from "../monitoring/engine";
 import { logEvent } from "../monitoring/logger";
+import { writeAudit } from "../services/audit";
 
 const router: IRouter = Router();
 
@@ -93,6 +94,17 @@ router.put("/settings", async (req, res) => {
     logEvent("info", "system", "Settings updated", {
       details: { changed: Object.keys(patch) },
     });
+
+    void writeAudit({
+      actorId: (req as any).user?.id,
+      actorUsername: (req as any).user?.username,
+      actorRole: (req as any).user?.role,
+      action: "update_settings",
+      resource: "settings",
+      details: { changed: Object.keys(patch) },
+      req: req as any,
+    });
+
     res.json(next);
   } catch (err) {
     res.status(500).json({ error: "Failed to update settings" });
