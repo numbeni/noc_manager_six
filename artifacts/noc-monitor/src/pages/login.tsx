@@ -1,16 +1,139 @@
 import { useState } from "react";
-import { Activity, Eye, EyeOff } from "lucide-react";
+import {
+  Activity,
+  Eye,
+  EyeOff,
+  Shield,
+  Wifi,
+  Bell,
+  Globe,
+  Lock,
+  ArrowRight,
+} from "lucide-react";
 import { useAuth } from "@/contexts/auth";
 import { useT } from "@/i18n/LanguageProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LanguageToggle } from "@/components/language-toggle";
+import { motion, AnimatePresence } from "framer-motion";
+
+const FEATURES = [
+  {
+    icon: Wifi,
+    en: "Real-time uptime monitoring across all your endpoints",
+    fa: "نظارت لحظه‌ای آپتایم روی تمام اندپوینت‌های شما",
+  },
+  {
+    icon: Bell,
+    en: "Instant incident detection and alert delivery",
+    fa: "تشخیص فوری حوادث و ارسال هشدار",
+  },
+  {
+    icon: Globe,
+    en: "Multi-resolver DNS health checks globally",
+    fa: "بررسی سلامت DNS با چندین resolver جهانی",
+  },
+  {
+    icon: Lock,
+    en: "SSL certificate expiry tracking and TLS diagnostics",
+    fa: "پایش انقضای گواهی SSL و تشخیص TLS",
+  },
+];
+
+function LiveDot({ delay = 0 }: { delay?: number }) {
+  return (
+    <motion.span
+      className="inline-block w-2 h-2 rounded-full bg-emerald-400"
+      animate={{ opacity: [1, 0.2, 1], scale: [1, 0.7, 1] }}
+      transition={{ duration: 2.2, repeat: Infinity, delay, ease: "easeInOut" }}
+    />
+  );
+}
+
+function BrandPanel({ lang }: { lang: "en" | "fa" }) {
+  const fa = lang === "fa";
+  return (
+    <div className="hidden lg:flex flex-col justify-between h-full p-10 bg-gradient-to-br from-[hsl(223,47%,8%)] via-[hsl(220,50%,11%)] to-[hsl(217,55%,14%)] border-r border-border relative overflow-hidden">
+      {/* grid lines decoration */}
+      <div
+        className="absolute inset-0 opacity-[0.04]"
+        style={{
+          backgroundImage:
+            "linear-gradient(hsl(217,91%,60%) 1px, transparent 1px), linear-gradient(90deg, hsl(217,91%,60%) 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+        }}
+      />
+      {/* glow */}
+      <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-primary/10 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-primary/5 blur-3xl pointer-events-none" />
+
+      {/* top — logo */}
+      <div className="relative z-10 flex items-center gap-3">
+        <div className="p-2 rounded-xl bg-primary/15 border border-primary/25">
+          <Activity className="h-6 w-6 text-primary" />
+        </div>
+        <span className="text-xl font-bold tracking-tight text-foreground">
+          NOC Monitor
+        </span>
+      </div>
+
+      {/* middle — headline + features */}
+      <div className="relative z-10 space-y-8">
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <LiveDot delay={0} />
+            <LiveDot delay={0.6} />
+            <LiveDot delay={1.2} />
+            <span className="text-xs font-medium text-emerald-400 tracking-widest uppercase ms-1">
+              {fa ? "سیستم فعال است" : "System Active"}
+            </span>
+          </div>
+          <h2 className="text-3xl font-bold leading-snug text-foreground">
+            {fa
+              ? "نظارت حرفه‌ای بر زیرساخت"
+              : "Professional Infrastructure Monitoring"}
+          </h2>
+          <p className="text-muted-foreground text-sm leading-relaxed max-w-xs">
+            {fa
+              ? "دید کامل، هشدار فوری، و تشخیص حوادث — همه در یک پنل."
+              : "Complete visibility, instant alerts, and incident detection — all in one panel."}
+          </p>
+        </div>
+
+        <ul className="space-y-4">
+          {FEATURES.map(({ icon: Icon, en, fa: faText }, i) => (
+            <motion.li
+              key={i}
+              initial={{ opacity: 0, x: -12 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.15 + i * 0.1, duration: 0.4 }}
+              className="flex items-start gap-3"
+            >
+              <span className="mt-0.5 flex-shrink-0 p-1.5 rounded-lg bg-primary/10 border border-primary/15">
+                <Icon className="h-3.5 w-3.5 text-primary" />
+              </span>
+              <span className="text-sm text-muted-foreground leading-relaxed">
+                {fa ? faText : en}
+              </span>
+            </motion.li>
+          ))}
+        </ul>
+      </div>
+
+      {/* bottom — footer */}
+      <p className="relative z-10 text-xs text-muted-foreground/50">
+        {fa
+          ? "توسعه یافته توسط Unixee • Behnia Masoumi"
+          : "Powered by Unixee • Behnia Masoumi"}
+      </p>
+    </div>
+  );
+}
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const { t, dir } = useT();
+  const { t, dir, lang } = useT();
 
   const [form, setForm] = useState({ username: "", password: "" });
   const [showPwd, setShowPwd] = useState(false);
@@ -32,73 +155,138 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4" dir={dir}>
-      <div className="w-full max-w-sm space-y-4">
-        <div className="flex items-center justify-center gap-2 mb-6">
-          <Activity className="h-8 w-8 text-primary" />
-          <span className="text-2xl font-bold tracking-tight">{t("brand.title")}</span>
+    <div className="min-h-screen bg-background flex" dir={dir}>
+      {/* Left brand panel */}
+      <div className="lg:w-[45%] xl:w-[42%] flex-shrink-0">
+        <BrandPanel lang={lang} />
+      </div>
+
+      {/* Right form panel */}
+      <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-10 relative">
+        {/* top-right: language toggle */}
+        <div className="absolute top-5 end-5">
+          <LanguageToggle compact />
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("auth.login.title")}</CardTitle>
-            <CardDescription>{t("auth.login.subtitle")}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="l-username">{t("auth.usernameOrEmail")}</Label>
+        {/* mobile logo (shown when brand panel is hidden) */}
+        <div className="lg:hidden flex items-center gap-2 mb-10">
+          <div className="p-1.5 rounded-lg bg-primary/15 border border-primary/25">
+            <Activity className="h-5 w-5 text-primary" />
+          </div>
+          <span className="text-lg font-bold tracking-tight">NOC Monitor</span>
+        </div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className="w-full max-w-sm space-y-7"
+        >
+          {/* heading */}
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 mb-1">
+              <Shield className="h-4 w-4 text-primary" />
+              <span className="text-xs font-semibold text-primary tracking-widest uppercase">
+                {lang === "fa" ? "ورود امن" : "Secure Login"}
+              </span>
+            </div>
+            <h1 className="text-2xl font-bold text-foreground">
+              {t("auth.login.title")}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {t("auth.login.subtitle")}
+            </p>
+          </div>
+
+          {/* form */}
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="l-username" className="text-sm font-medium">
+                {t("auth.usernameOrEmail")}
+              </Label>
+              <Input
+                id="l-username"
+                value={form.username}
+                onChange={(e) => handleChange("username", e.target.value)}
+                required
+                autoComplete="username email"
+                dir="ltr"
+                autoFocus
+                className="h-10"
+                placeholder={lang === "fa" ? "نام کاربری یا ایمیل" : "username or email"}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="l-password" className="text-sm font-medium">
+                {t("auth.password")}
+              </Label>
+              <div className="relative">
                 <Input
-                  id="l-username"
-                  value={form.username}
-                  onChange={(e) => handleChange("username", e.target.value)}
+                  id="l-password"
+                  type={showPwd ? "text" : "password"}
+                  value={form.password}
+                  onChange={(e) => handleChange("password", e.target.value)}
                   required
-                  autoComplete="username email"
+                  autoComplete="current-password"
                   dir="ltr"
-                  autoFocus
+                  className="h-10 pe-10"
+                  placeholder="••••••••"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPwd((v) => !v)}
+                  className="absolute inset-y-0 end-0 flex items-center px-3 text-muted-foreground hover:text-foreground transition-colors"
+                  tabIndex={-1}
+                >
+                  {showPwd ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
               </div>
+            </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="l-password">{t("auth.password")}</Label>
-                <div className="relative">
-                  <Input
-                    id="l-password"
-                    type={showPwd ? "text" : "password"}
-                    value={form.password}
-                    onChange={(e) => handleChange("password", e.target.value)}
-                    required
-                    autoComplete="current-password"
-                    dir="ltr"
-                    className="pe-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPwd((v) => !v)}
-                    className="absolute inset-y-0 end-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
-                    tabIndex={-1}
-                  >
-                    {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-
+            <AnimatePresence>
               {error && (
-                <p className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">
-                  {error}
-                </p>
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  className="flex items-start gap-2 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2.5"
+                >
+                  <span className="mt-0.5 flex-shrink-0">⚠</span>
+                  <span>{error}</span>
+                </motion.div>
               )}
+            </AnimatePresence>
 
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? t("auth.login.submitting") : t("auth.login.submit")}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+            <Button
+              type="submit"
+              className="w-full h-10 gap-2 font-semibold"
+              disabled={loading}
+            >
+              {loading ? (
+                <motion.span
+                  animate={{ opacity: [1, 0.5, 1] }}
+                  transition={{ duration: 1.2, repeat: Infinity }}
+                >
+                  {t("auth.login.submitting")}
+                </motion.span>
+              ) : (
+                <>
+                  {t("auth.login.submit")}
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
+            </Button>
+          </form>
 
-        <div className="flex justify-center">
-          <LanguageToggle compact={false} />
-        </div>
+          <p className="text-center text-xs text-muted-foreground/50">
+            NOC Monitor — {lang === "fa" ? "سیستم نظارت زیرساخت" : "Infrastructure Surveillance System"}
+          </p>
+        </motion.div>
       </div>
     </div>
   );
