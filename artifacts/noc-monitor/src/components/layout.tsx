@@ -114,6 +114,8 @@ export function Layout({ children }: LayoutProps) {
 
   if (user?.role === "admin" || user?.role === "founder") {
     navItems.push({ href: "/users", label: t("nav.users"), icon: Users });
+  }
+  if (user?.role === "admin" || user?.role === "founder" || user?.role === "operator") {
     navItems.push({ href: "/audit-log", label: t("nav.auditLog"), icon: ShieldCheck });
   }
 

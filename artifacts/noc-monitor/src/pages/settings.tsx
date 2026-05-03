@@ -665,10 +665,19 @@ export default function SettingsPage() {
 
 function BrowserNotificationsSection() {
   const { t } = useT();
-  const { prefs, setPrefs, permission, requestPermission } = useNotifications();
+  const { prefs, setPrefs, permission, requestPermission, sendTestNotification } = useNotifications();
+  const { toast } = useToast();
 
   type Sev = "critical" | "warning" | "info";
   const severities: Sev[] = ["critical", "warning", "info"];
+
+  type EvType = "incident_new" | "incident_resolved" | "sweep_started" | "sweep_completed";
+  const eventTypes: { key: EvType; label: string; labelFa?: string }[] = [
+    { key: "incident_new", label: t("settings.notif.type.incident_new") },
+    { key: "incident_resolved", label: t("settings.notif.type.incident_resolved") },
+    { key: "sweep_started", label: t("settings.notif.type.sweep_started") },
+    { key: "sweep_completed", label: t("settings.notif.type.sweep_completed") },
+  ];
 
   const toggleSev = (sev: Sev) => {
     const cur = new Set<Sev>(prefs.severity as Sev[]);
@@ -679,6 +688,26 @@ function BrowserNotificationsSection() {
       cur.add(sev);
     }
     setPrefs({ ...prefs, severity: Array.from(cur) });
+  };
+
+  const toggleType = (evType: EvType) => {
+    const cur = new Set<EvType>(prefs.types as EvType[]);
+    if (cur.has(evType)) {
+      if (cur.size === 1) return;
+      cur.delete(evType);
+    } else {
+      cur.add(evType);
+    }
+    setPrefs({ ...prefs, types: Array.from(cur) });
+  };
+
+  const handleTestNotif = () => {
+    if (permission !== "granted") {
+      toast({ title: t("settings.notif.testNoPermission"), variant: "destructive" });
+      return;
+    }
+    sendTestNotification();
+    toast({ title: t("settings.notif.testSent") });
   };
 
   const permissionLabel = () => {
@@ -762,6 +791,29 @@ function BrowserNotificationsSection() {
           </div>
         </div>
 
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">{t("settings.notif.types")}</Label>
+          <div className="flex gap-2 flex-wrap">
+            {eventTypes.map(({ key, label }) => {
+              const active = (prefs.types as string[]).includes(key);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => toggleType(key)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                    active
+                      ? "bg-primary/15 text-primary border-primary/40"
+                      : "bg-muted text-muted-foreground border-border"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="flex items-center justify-between">
           <div className="space-y-0.5">
             <Label className="text-sm font-medium">{t("settings.notif.sound")}</Label>
@@ -770,6 +822,17 @@ function BrowserNotificationsSection() {
             checked={prefs.sound}
             onCheckedChange={(v) => setPrefs({ ...prefs, sound: v })}
           />
+        </div>
+
+        <div className="flex items-center justify-between pt-2 border-t border-border">
+          <div className="space-y-0.5">
+            <Label className="text-sm font-medium">{t("settings.notif.testBtn")}</Label>
+            <p className="text-xs text-muted-foreground">{t("settings.notif.testDesc")}</p>
+          </div>
+          <Button size="sm" variant="outline" onClick={handleTestNotif}>
+            <Bell className="h-4 w-4 me-2" />
+            {t("settings.notif.testBtn")}
+          </Button>
         </div>
       </CardContent>
     </Card>

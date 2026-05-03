@@ -4,7 +4,7 @@ import { queryAuditLogs } from "../services/audit";
 
 const router: IRouter = Router();
 
-router.get("/audit-logs", requireRole("admin"), async (req, res) => {
+router.get("/audit-logs", requireRole("operator"), async (req, res) => {
   try {
     const result = await queryAuditLogs({
       page: req.query["page"] ? Number(req.query["page"]) : 1,

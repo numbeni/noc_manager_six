@@ -19,6 +19,7 @@ import {
   clearCurrentTarget,
 } from "./monitor-state";
 import { emitConsoleEvent } from "./console-events";
+import { broadcastSse } from "../services/sse-broadcast";
 import {
   setQueue,
   markChecking,
@@ -357,6 +358,7 @@ export async function runMonitoringSweep() {
     }
     logger.info({ count: sites.length }, "Starting monitoring sweep");
     logEvent("info", "system", `Monitoring sweep started for ${sites.length} sites`);
+    broadcastSse({ type: "sweep_started", siteCount: sites.length, timestamp: new Date().toISOString() });
     emitConsoleEvent({
       type: "cycle",
       level: "info",
@@ -414,6 +416,13 @@ export async function runMonitoringSweep() {
       Array.from({ length: Math.min(concurrency, sites.length) }, () => worker()),
     );
 
+    broadcastSse({
+      type: "sweep_completed",
+      checked,
+      siteCount: sites.length,
+      cancelled: wasCancelled,
+      timestamp: new Date().toISOString(),
+    });
     emitConsoleEvent({
       type: "cycle",
       level: "info",

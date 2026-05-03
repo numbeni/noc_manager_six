@@ -11,6 +11,7 @@ import { logEvent } from "./logger";
 import { alertIncidentOpened, alertIncidentResolved } from "./alerts";
 import { getCachedSettings } from "../services/settings";
 import { emitConsoleEvent } from "./console-events";
+import { broadcastSse } from "../services/sse-broadcast";
 
 type Severity = "info" | "warning" | "critical";
 
@@ -160,6 +161,16 @@ export async function processCheckResult(site: Site, check: Check): Promise<void
       details: { incidentType, severity, failureCount: fails },
     });
     if (openedRow) {
+      broadcastSse({
+        type: "incident_new",
+        id: openedRow.id,
+        siteId: site.id,
+        siteName: site.name,
+        severity: openedRow.severity,
+        incidentType: openedRow.incidentType,
+        title: openedRow.title,
+        startedAt: openedRow.startedAt.toISOString(),
+      });
       await alertIncidentOpened(site, openedRow);
     }
   } else {
@@ -214,6 +225,16 @@ export async function processCheckResult(site: Site, check: Check): Promise<void
           siteName: site.name,
           message: `incident RESOLVED — ${inc.incidentType}`,
           details: { incidentId: inc.id, after: RECOVERY_THRESHOLD },
+        });
+        broadcastSse({
+          type: "incident_resolved",
+          id: inc.id,
+          siteId: site.id,
+          siteName: site.name,
+          severity: inc.severity,
+          incidentType: inc.incidentType,
+          title: inc.title,
+          resolvedAt: resolvedAt.toISOString(),
         });
         await alertIncidentResolved(site, {
           ...inc,

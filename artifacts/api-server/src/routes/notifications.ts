@@ -2,21 +2,11 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { requireAuth } from "../middlewares/auth";
 import { db, incidentsTable, sitesTable } from "@workspace/db";
 import { desc, eq, gte } from "drizzle-orm";
+import { registerSseClient, unregisterSseClient, broadcastSse } from "../services/sse-broadcast";
+
+export { broadcastSse as broadcastNotification };
 
 const router: IRouter = Router();
-
-const CLIENTS = new Map<string, Response>();
-
-export function broadcastNotification(payload: unknown): void {
-  const data = JSON.stringify(payload);
-  for (const [id, res] of CLIENTS) {
-    try {
-      res.write(`data: ${data}\n\n`);
-    } catch {
-      CLIENTS.delete(id);
-    }
-  }
-}
 
 router.get("/notifications/stream", requireAuth, (req: Request, res: Response) => {
   const clientId = `${Date.now()}-${Math.random()}`;
@@ -29,20 +19,20 @@ router.get("/notifications/stream", requireAuth, (req: Request, res: Response) =
 
   res.write(`data: ${JSON.stringify({ type: "connected", clientId })}\n\n`);
 
-  CLIENTS.set(clientId, res);
+  registerSseClient(clientId, res);
 
   const keepAlive = setInterval(() => {
     try {
       res.write(`: ping\n\n`);
     } catch {
       clearInterval(keepAlive);
-      CLIENTS.delete(clientId);
+      unregisterSseClient(clientId);
     }
   }, 25_000);
 
   req.on("close", () => {
     clearInterval(keepAlive);
-    CLIENTS.delete(clientId);
+    unregisterSseClient(clientId);
   });
 });
 
@@ -83,6 +73,15 @@ router.get("/notifications/recent", requireAuth, async (_req: Request, res: Resp
   } catch {
     return res.status(500).json({ error: "internal_error" });
   }
+});
+
+router.post("/notifications/test", requireAuth, (_req: Request, res: Response) => {
+  return res.json({
+    type: "test",
+    title: "NOC Monitor Test",
+    body: "Test notification — the system is working correctly.",
+    timestamp: new Date().toISOString(),
+  });
 });
 
 export default router;

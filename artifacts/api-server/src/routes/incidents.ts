@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, incidentsTable, sitesTable, checksTable, incidentNotesTable } from "@workspace/db";
 import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
+import { auditFromRequest } from "../services/audit";
 
 const router: IRouter = Router();
 
@@ -155,6 +156,12 @@ router.post("/incidents/:id/acknowledge", async (req, res) => {
     res.status(404).json({ error: "Incident not found" });
     return;
   }
+  void auditFromRequest(req, {
+    action: "acknowledge_incident",
+    resource: "incident",
+    resourceId: String(id),
+    details: { siteName: rows[0].site.name, status: rows[0].incident.status },
+  });
   res.json(serializeIncident(rows[0].incident, rows[0].site));
 });
 
@@ -191,6 +198,12 @@ router.post("/incidents/:id/resolve", async (req, res) => {
     res.status(404).json({ error: "Incident not found" });
     return;
   }
+  void auditFromRequest(req, {
+    action: "resolve_incident",
+    resource: "incident",
+    resourceId: String(id),
+    details: { siteName: rows[0].site.name, resolvedReason },
+  });
   res.json(serializeIncident(rows[0].incident, rows[0].site));
 });
 
@@ -244,6 +257,12 @@ router.post("/incidents/:id/notes", async (req, res) => {
     .update(incidentsTable)
     .set({ updatedAt: new Date() })
     .where(eq(incidentsTable.id, id));
+  void auditFromRequest(req, {
+    action: "add_incident_note",
+    resource: "incident",
+    resourceId: String(id),
+    details: { author, noteLength: note.length },
+  });
   res.status(201).json({
     id: row.id,
     incidentId: row.incidentId,

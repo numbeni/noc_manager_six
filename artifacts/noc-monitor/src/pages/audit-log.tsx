@@ -73,9 +73,14 @@ const ACTION_LABELS: Record<string, string> = {
   create_site: "Create Site",
   update_site: "Update Site",
   delete_site: "Delete Site",
+  bulk_delete_sites: "Bulk Delete Sites",
+  clear_site_checks: "Clear Site Checks",
+  acknowledge_incident: "Acknowledge Incident",
+  resolve_incident: "Resolve Incident",
+  add_incident_note: "Add Incident Note",
 };
 
-const RESOURCE_OPTIONS = ["", "session", "user", "settings", "site", "system"];
+const RESOURCE_OPTIONS = ["", "session", "user", "settings", "site", "incident", "system"];
 const ACTION_OPTIONS = ["", ...Object.keys(ACTION_LABELS)];
 const RESULT_OPTIONS = ["", "success", "failure"];
 
@@ -84,10 +89,10 @@ export default function AuditLogPage() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
 
-  const isAdmin = user?.role === "admin" || user?.role === "founder";
+  const canView = user?.role === "admin" || user?.role === "founder" || user?.role === "operator";
   useEffect(() => {
-    if (!isAdmin) navigate("/");
-  }, [isAdmin, navigate]);
+    if (!canView) navigate("/");
+  }, [canView, navigate]);
 
   const [data, setData] = useState<AuditResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -124,8 +129,8 @@ export default function AuditLogPage() {
   }, [page, search, resource, action, result]);
 
   useEffect(() => {
-    if (isAdmin) fetchLogs();
-  }, [fetchLogs, isAdmin]);
+    if (canView) fetchLogs();
+  }, [fetchLogs, canView]);
 
   const handleSearch = () => {
     setSearch(searchInput);
@@ -143,7 +148,7 @@ export default function AuditLogPage() {
 
   const hasFilters = search || resource || action || result;
 
-  if (!isAdmin) return null;
+  if (!canView) return null;
 
   return (
     <div className="p-4 md:p-6 space-y-4 max-w-7xl mx-auto">

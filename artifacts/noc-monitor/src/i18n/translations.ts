@@ -906,6 +906,15 @@ const en: Dict = {
   "settings.notif.requestBtn": "Request permission",
   "settings.notif.sound": "Play sound on notification",
   "settings.notif.severities": "Notify for severities",
+  "settings.notif.types": "Notify for event types",
+  "settings.notif.type.incident_new": "New Incident",
+  "settings.notif.type.incident_resolved": "Incident Resolved",
+  "settings.notif.type.sweep_started": "Sweep Started",
+  "settings.notif.type.sweep_completed": "Sweep Completed",
+  "settings.notif.testBtn": "Test Notification",
+  "settings.notif.testDesc": "Fire a test browser notification to verify the setup.",
+  "settings.notif.testSent": "Test notification sent!",
+  "settings.notif.testNoPermission": "Browser permission not granted. Enable notifications first.",
 };
 
 const fa: Dict = {
@@ -1795,6 +1804,15 @@ const fa: Dict = {
   "settings.notif.requestBtn": "درخواست مجوز",
   "settings.notif.sound": "پخش صدا با اعلان",
   "settings.notif.severities": "اعلان برای شدت‌ها",
+  "settings.notif.types": "اعلان برای نوع رویداد",
+  "settings.notif.type.incident_new": "حادثه جدید",
+  "settings.notif.type.incident_resolved": "حادثه حل شد",
+  "settings.notif.type.sweep_started": "بررسی شروع شد",
+  "settings.notif.type.sweep_completed": "بررسی تمام شد",
+  "settings.notif.testBtn": "تست اعلان",
+  "settings.notif.testDesc": "یک اعلان آزمایشی در مرورگر ارسال کنید تا تنظیمات را تأیید کنید.",
+  "settings.notif.testSent": "اعلان آزمایشی ارسال شد!",
+  "settings.notif.testNoPermission": "مجوز مرورگر اعطا نشده. ابتدا اعلان‌ها را فعال کنید.",
 };
 
 export const TRANSLATIONS: Record<Lang, Dict> = { en, fa };

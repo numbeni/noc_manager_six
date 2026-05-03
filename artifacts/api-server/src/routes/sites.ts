@@ -27,6 +27,7 @@ import {
   markSkipped,
   clearQueue,
 } from "../monitoring/queue-state";
+import { auditFromRequest } from "../services/audit";
 
 const router: IRouter = Router();
 
@@ -215,6 +216,12 @@ router.post("/sites", async (req, res) => {
       req.log.error({ err, siteId: row.id }, "Initial check failed"),
     );
   }
+  void auditFromRequest(req, {
+    action: "create_site",
+    resource: "site",
+    resourceId: String(row.id),
+    details: { name: row.name, url: row.url },
+  });
   res.status(201).json({
     id: row.id,
     name: row.name,
@@ -426,6 +433,11 @@ router.post("/sites/bulk-delete", async (req, res) => {
       `Bulk delete: ${deletedIds.length} site(s) removed`,
       { details: { ids: deletedIds } },
     );
+    void auditFromRequest(req, {
+      action: "bulk_delete_sites",
+      resource: "site",
+      details: { deletedIds, count: deletedIds.length },
+    });
     res.json({
       requested: ids.length,
       deleted: deletedIds.length,
@@ -549,6 +561,12 @@ router.patch("/sites/:id", async (req, res) => {
     res.status(404).json({ error: "Site not found" });
     return;
   }
+  void auditFromRequest(req, {
+    action: "update_site",
+    resource: "site",
+    resourceId: String(id),
+    details: parsed.data,
+  });
   const status = await buildSiteStatus(row);
   res.json(status);
 });
@@ -659,6 +677,12 @@ router.delete("/sites/:id", async (req, res) => {
       "system",
       `Site deleted: ${deleted[0]!.name} (id ${deleted[0]!.id})`,
     );
+    void auditFromRequest(req, {
+      action: "delete_site",
+      resource: "site",
+      resourceId: String(deleted[0]!.id),
+      details: { name: deleted[0]!.name },
+    });
   }
   res.status(204).send();
 });
