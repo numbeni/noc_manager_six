@@ -15,6 +15,9 @@ export interface AuthUser {
   lastLoginAt: string | null;
   createdAt: string;
   updatedAt: string;
+  presenceStatus: "online" | "offline" | "away" | "busy" | null;
+  workStatus: "in_shift" | "off_shift" | "break" | "busy" | "available" | null;
+  lastSeenAt: string | null;
 }
 
 interface AuthContextValue {
@@ -92,6 +95,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     init();
   }, [checkSetupStatus, refreshUser]);
+
+  useEffect(() => {
+    if (!user) return;
+    const sendHeartbeat = () => {
+      apiFetch("/auth/heartbeat", { method: "POST" }).catch(() => {});
+    };
+    sendHeartbeat();
+    const id = setInterval(sendHeartbeat, 30_000);
+    return () => clearInterval(id);
+  }, [user]);
 
   const login = useCallback(async (username: string, password: string) => {
     try {

@@ -1,5 +1,5 @@
 import { db, auditLogsTable } from "@workspace/db";
-import { and, desc, gte, lte, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lte, ilike, or, sql } from "drizzle-orm";
 import type { Request } from "express";
 
 export interface WriteAuditOptions {
@@ -9,6 +9,10 @@ export interface WriteAuditOptions {
   action: string;
   resource: string;
   resourceId?: string | null;
+  /** Human-readable entity name (site name, user display name, etc.) stored at log time */
+  entityName?: string | null;
+  /** If action is related to a monitored site, store its DB id for filtering */
+  siteId?: number | null;
   details?: Record<string, unknown> | string | null;
   result?: "success" | "failure";
   req?: Request;
@@ -40,6 +44,8 @@ export async function writeAudit(opts: WriteAuditOptions): Promise<void> {
       action: opts.action,
       resource: opts.resource,
       resourceId: opts.resourceId ?? null,
+      entityName: opts.entityName ?? null,
+      siteId: opts.siteId ?? null,
       details: detailsStr,
       ipAddress,
       userAgent,
@@ -73,6 +79,7 @@ export interface AuditQueryParams {
   from?: string;
   to?: string;
   search?: string;
+  siteId?: number;
 }
 
 export async function queryAuditLogs(params: AuditQueryParams) {
@@ -87,6 +94,9 @@ export async function queryAuditLogs(params: AuditQueryParams) {
   if (params.result) conditions.push(sql`${auditLogsTable.result} = ${params.result}`);
   if (params.actorUsername) {
     conditions.push(ilike(auditLogsTable.actorUsername, `%${params.actorUsername}%`));
+  }
+  if (params.siteId) {
+    conditions.push(eq(auditLogsTable.siteId, params.siteId));
   }
   if (params.from) {
     const d = new Date(params.from);
@@ -104,6 +114,7 @@ export async function queryAuditLogs(params: AuditQueryParams) {
         ilike(auditLogsTable.action, term),
         ilike(auditLogsTable.resource, term),
         ilike(auditLogsTable.details, term),
+        ilike(auditLogsTable.entityName, term),
       ),
     );
   }
@@ -136,6 +147,8 @@ export async function queryAuditLogs(params: AuditQueryParams) {
       action: r.action,
       resource: r.resource,
       resourceId: r.resourceId,
+      entityName: r.entityName,
+      siteId: r.siteId,
       details: r.details,
       ipAddress: r.ipAddress,
       result: r.result,

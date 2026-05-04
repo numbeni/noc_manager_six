@@ -28,6 +28,7 @@ import {
   RefreshCw,
   Search,
   X,
+  Download,
 } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -41,6 +42,8 @@ interface AuditEntry {
   action: string;
   resource: string;
   resourceId: string | null;
+  entityName: string | null;
+  siteId: number | null;
   details: string | null;
   ipAddress: string | null;
   result: string;
@@ -54,6 +57,12 @@ interface AuditResponse {
     total: number;
     totalPages: number;
   };
+}
+
+interface SiteOption {
+  id: number;
+  name: string;
+  host: string;
 }
 
 const RESULT_COLORS: Record<string, string> = {
@@ -78,9 +87,13 @@ const ACTION_LABELS: Record<string, string> = {
   acknowledge_incident: "Acknowledge Incident",
   resolve_incident: "Resolve Incident",
   add_incident_note: "Add Incident Note",
+  pause_site: "Pause Site",
+  resume_site: "Resume Site",
+  add_dns_resolver: "Add DNS Resolver",
+  remove_dns_resolver: "Remove DNS Resolver",
 };
 
-const RESOURCE_OPTIONS = ["", "session", "user", "settings", "site", "incident", "system"];
+const RESOURCE_OPTIONS = ["", "session", "user", "settings", "site", "incident", "system", "dns_resolver"];
 const ACTION_OPTIONS = ["", ...Object.keys(ACTION_LABELS)];
 const RESULT_OPTIONS = ["", "success", "failure"];
 
@@ -97,6 +110,7 @@ export default function AuditLogPage() {
   const [data, setData] = useState<AuditResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -104,6 +118,15 @@ export default function AuditLogPage() {
   const [resource, setResource] = useState("");
   const [action, setAction] = useState("");
   const [result, setResult] = useState("");
+  const [siteId, setSiteId] = useState("");
+  const [sites, setSites] = useState<SiteOption[]>([]);
+
+  useEffect(() => {
+    fetch("/api/sites", { credentials: "include" })
+      .then((r) => r.ok ? r.json() : [])
+      .then((list: { id: number; name: string; host: string }[]) => setSites(list))
+      .catch(() => {});
+  }, []);
 
   const fetchLogs = useCallback(async () => {
     setLoading(true);
@@ -114,6 +137,7 @@ export default function AuditLogPage() {
       if (resource) params.set("resource", resource);
       if (action) params.set("action", action);
       if (result) params.set("result", result);
+      if (siteId) params.set("siteId", siteId);
 
       const resp = await fetch(`/api/audit-logs?${params.toString()}`, {
         credentials: "include",
@@ -126,7 +150,7 @@ export default function AuditLogPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, resource, action, result]);
+  }, [page, search, resource, action, result, siteId]);
 
   useEffect(() => {
     if (canView) fetchLogs();
@@ -143,10 +167,37 @@ export default function AuditLogPage() {
     setResource("");
     setAction("");
     setResult("");
+    setSiteId("");
     setPage(1);
   };
 
-  const hasFilters = search || resource || action || result;
+  async function handleExportText() {
+    setExporting(true);
+    try {
+      const params = new URLSearchParams({ format: "text", pageSize: "1000" });
+      if (search) params.set("search", search);
+      if (resource) params.set("resource", resource);
+      if (action) params.set("action", action);
+      if (result) params.set("result", result);
+      if (siteId) params.set("siteId", siteId);
+
+      const resp = await fetch(`/api/audit-logs?${params.toString()}`, { credentials: "include" });
+      if (!resp.ok) throw new Error("Export failed");
+      const text = await resp.text();
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `audit-log-${format(new Date(), "yyyy-MM-dd-HHmm")}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const hasFilters = search || resource || action || result || siteId;
 
   if (!canView) return null;
 
@@ -165,8 +216,8 @@ export default function AuditLogPage() {
           <CardTitle className="text-base">{t("audit.filters")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="space-y-1 lg:col-span-2">
               <Label className="text-xs">{t("audit.filterSearch")}</Label>
               <div className="flex gap-2">
                 <Input
@@ -183,6 +234,21 @@ export default function AuditLogPage() {
             </div>
 
             <div className="space-y-1">
+              <Label className="text-xs">{t("audit.filterSite")}</Label>
+              <Select value={siteId} onValueChange={(v) => { setSiteId(v === "_all" ? "" : v); setPage(1); }}>
+                <SelectTrigger className="h-8 text-sm">
+                  <SelectValue placeholder={t("audit.filterSitePlaceholder")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="_all">{t("audit.filterSitePlaceholder")}</SelectItem>
+                  {sites.map((s) => (
+                    <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
               <Label className="text-xs">{t("audit.filterAction")}</Label>
               <Select value={action} onValueChange={(v) => { setAction(v === "_all" ? "" : v); setPage(1); }}>
                 <SelectTrigger className="h-8 text-sm">
@@ -194,21 +260,6 @@ export default function AuditLogPage() {
                     <SelectItem key={a} value={a}>
                       {ACTION_LABELS[a] ?? a}
                     </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs">{t("audit.filterResource")}</Label>
-              <Select value={resource} onValueChange={(v) => { setResource(v === "_all" ? "" : v); setPage(1); }}>
-                <SelectTrigger className="h-8 text-sm">
-                  <SelectValue placeholder={t("audit.filterAll")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="_all">{t("audit.filterAll")}</SelectItem>
-                  {RESOURCE_OPTIONS.filter(Boolean).map((r) => (
-                    <SelectItem key={r} value={r}>{r}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -250,10 +301,16 @@ export default function AuditLogPage() {
               </CardDescription>
             )}
           </div>
-          <Button size="sm" variant="outline" className="gap-1.5 h-8" onClick={fetchLogs}>
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-            {t("common.refresh")}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" className="gap-1.5 h-8" onClick={handleExportText} disabled={exporting || !data?.data.length}>
+              <Download className={cn("h-3.5 w-3.5", exporting && "animate-spin")} />
+              {exporting ? t("audit.exporting") : t("audit.exportText")}
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1.5 h-8" onClick={fetchLogs}>
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+              {t("common.refresh")}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           {loading ? (
@@ -276,6 +333,7 @@ export default function AuditLogPage() {
                       <th className="text-start px-4 py-2.5 text-xs font-medium text-muted-foreground whitespace-nowrap">{t("audit.colActor")}</th>
                       <th className="text-start px-4 py-2.5 text-xs font-medium text-muted-foreground whitespace-nowrap">{t("audit.colAction")}</th>
                       <th className="text-start px-4 py-2.5 text-xs font-medium text-muted-foreground whitespace-nowrap">{t("audit.colResource")}</th>
+                      <th className="text-start px-4 py-2.5 text-xs font-medium text-muted-foreground whitespace-nowrap">{t("audit.colEntity")}</th>
                       <th className="text-start px-4 py-2.5 text-xs font-medium text-muted-foreground whitespace-nowrap">{t("audit.colDetails")}</th>
                       <th className="text-start px-4 py-2.5 text-xs font-medium text-muted-foreground whitespace-nowrap">{t("audit.colResult")}</th>
                       <th className="text-start px-4 py-2.5 text-xs font-medium text-muted-foreground whitespace-nowrap">{t("audit.colIp")}</th>
@@ -317,6 +375,13 @@ export default function AuditLogPage() {
                             <div className="text-xs">{entry.resource}</div>
                             {entry.resourceId && (
                               <div className="text-[10px] text-muted-foreground">#{entry.resourceId}</div>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 whitespace-nowrap">
+                            {entry.entityName ? (
+                              <div className="text-xs font-medium">{entry.entityName}</div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
                             )}
                           </td>
                           <td className="px-4 py-2.5 max-w-[200px]">

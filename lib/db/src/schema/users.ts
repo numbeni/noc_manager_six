@@ -20,6 +20,10 @@ export const usersTable = pgTable("users", {
   isFounder: boolean("is_founder").notNull().default(false),
   status: text("status").notNull().default("active"),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  // Presence / work-shift status
+  presenceStatus: text("presence_status").notNull().default("offline"),
+  workStatus: text("work_status").notNull().default("off_shift"),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

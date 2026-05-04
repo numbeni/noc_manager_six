@@ -235,6 +235,41 @@ export default function Dashboard() {
   const runSiteCheckFromCtx = useRunSiteCheck();
   const addToQueueMutation = useAddSiteToMonitoringQueue();
   const bulkAddToQueueMutation = useBulkAddSitesToMonitoringQueue();
+  const [sitePauseLoading, setSitePauseLoading] = useState<Record<number, boolean>>({});
+
+  async function handleSitePause(siteId: number) {
+    setSitePauseLoading((prev) => ({ ...prev, [siteId]: true }));
+    try {
+      const res = await fetch(`/api/sites/${siteId}/pause`, { method: "PATCH", credentials: "include" });
+      if (res.ok) {
+        toast({ title: t("dash.sitePauseSuccess") });
+        queryClient.invalidateQueries({ queryKey: getListSitesQueryKey() });
+      } else {
+        toast({ title: t("dash.sitePauseError"), variant: "destructive" });
+      }
+    } catch {
+      toast({ title: t("dash.sitePauseError"), variant: "destructive" });
+    } finally {
+      setSitePauseLoading((prev) => ({ ...prev, [siteId]: false }));
+    }
+  }
+
+  async function handleSiteResume(siteId: number) {
+    setSitePauseLoading((prev) => ({ ...prev, [siteId]: true }));
+    try {
+      const res = await fetch(`/api/sites/${siteId}/resume`, { method: "PATCH", credentials: "include" });
+      if (res.ok) {
+        toast({ title: t("dash.siteResumeSuccess") });
+        queryClient.invalidateQueries({ queryKey: getListSitesQueryKey() });
+      } else {
+        toast({ title: t("dash.siteResumeError"), variant: "destructive" });
+      }
+    } catch {
+      toast({ title: t("dash.siteResumeError"), variant: "destructive" });
+    } finally {
+      setSitePauseLoading((prev) => ({ ...prev, [siteId]: false }));
+    }
+  }
 
   function handleAddToQueue(siteId: number, siteName: string) {
     addToQueueMutation.mutate(
@@ -1040,6 +1075,18 @@ export default function Dashboard() {
                         {t("ctx.site.addToQueue") || "Add to monitoring queue"}
                       </ContextMenuItem>
                       <ContextMenuSeparator />
+                      {(site as any).monitoringPaused ? (
+                        <ContextMenuItem onClick={() => handleSiteResume(site.id)}>
+                          <Play className="h-4 w-4 mr-2 text-green-500" />
+                          {t("ctx.site.resumeMonitoring")}
+                        </ContextMenuItem>
+                      ) : (
+                        <ContextMenuItem onClick={() => handleSitePause(site.id)}>
+                          <Pause className="h-4 w-4 mr-2 text-amber-500" />
+                          {t("ctx.site.pauseMonitoring")}
+                        </ContextMenuItem>
+                      )}
+                      <ContextMenuSeparator />
                       <ContextMenuItem
                         className="text-destructive focus:text-destructive"
                         onClick={() => setPendingSingleDelete({ id: site.id, name: site.name })}
@@ -1135,6 +1182,23 @@ export default function Dashboard() {
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
+                                {(site as any).monitoringPaused ? (
+                                  <DropdownMenuItem
+                                    onSelect={() => handleSiteResume(site.id)}
+                                    disabled={sitePauseLoading[site.id]}
+                                  >
+                                    <Play className="h-4 w-4 mr-2 text-green-500" />
+                                    {t("dash.siteResume")}
+                                  </DropdownMenuItem>
+                                ) : (
+                                  <DropdownMenuItem
+                                    onSelect={() => handleSitePause(site.id)}
+                                    disabled={sitePauseLoading[site.id]}
+                                  >
+                                    <Pause className="h-4 w-4 mr-2 text-amber-500" />
+                                    {t("dash.sitePause")}
+                                  </DropdownMenuItem>
+                                )}
                                 <DropdownMenuItem
                                   className="text-destructive focus:text-destructive"
                                   onSelect={() => setPendingSingleDelete({ id: site.id, name: site.name })}
@@ -1189,6 +1253,18 @@ export default function Dashboard() {
                           <ListPlus className="h-4 w-4 mr-2 text-primary" />
                           {t("ctx.site.addToQueue") || "Add to monitoring queue"}
                         </ContextMenuItem>
+                        <ContextMenuSeparator />
+                        {(site as any).monitoringPaused ? (
+                          <ContextMenuItem onClick={() => handleSiteResume(site.id)}>
+                            <Play className="h-4 w-4 mr-2 text-green-500" />
+                            {t("ctx.site.resumeMonitoring")}
+                          </ContextMenuItem>
+                        ) : (
+                          <ContextMenuItem onClick={() => handleSitePause(site.id)}>
+                            <Pause className="h-4 w-4 mr-2 text-amber-500" />
+                            {t("ctx.site.pauseMonitoring")}
+                          </ContextMenuItem>
+                        )}
                         <ContextMenuSeparator />
                         <ContextMenuItem
                           className="text-destructive focus:text-destructive"

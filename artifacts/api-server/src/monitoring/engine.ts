@@ -351,19 +351,25 @@ export async function runMonitoringSweep() {
   let checked = 0;
   let wasCancelled = false;
   try {
-    const sites = await db.select().from(sitesTable).where(eq(sitesTable.enabled, true));
+    const allSites = await db.select().from(sitesTable).where(eq(sitesTable.enabled, true));
+    // Skip sites that have per-site monitoring paused
+    const sites = allSites.filter((s) => !s.monitoringPaused);
+    const pausedCount = allSites.length - sites.length;
     if (sites.length === 0) {
+      if (pausedCount > 0) {
+        logEvent("info", "system", `Monitoring sweep skipped — all ${pausedCount} enabled site(s) have per-site monitoring paused`);
+      }
       markSweepCompleted(0);
       return;
     }
-    logger.info({ count: sites.length }, "Starting monitoring sweep");
-    logEvent("info", "system", `Monitoring sweep started for ${sites.length} sites`);
+    logger.info({ count: sites.length, pausedCount }, "Starting monitoring sweep");
+    logEvent("info", "system", `Monitoring sweep started for ${sites.length} sites${pausedCount > 0 ? ` (${pausedCount} paused)` : ""}`);
     broadcastSse({ type: "sweep_started", siteCount: sites.length, timestamp: new Date().toISOString() });
     emitConsoleEvent({
       type: "cycle",
       level: "info",
-      message: `sweep started — ${sites.length} site(s)`,
-      details: { count: sites.length },
+      message: `sweep started — ${sites.length} site(s)${pausedCount > 0 ? ` (${pausedCount} paused)` : ""}`,
+      details: { count: sites.length, pausedCount },
     });
 
     setQueue(
@@ -385,6 +391,10 @@ export async function runMonitoringSweep() {
         const idx = i++;
         if (idx >= sites.length) return;
         const site = sites[idx]!;
+        // Re-check per-site pause in case it changed during the sweep
+        if (site.monitoringPaused) {
+          continue;
+        }
         try {
           markChecking(site.id);
           emitConsoleEvent({

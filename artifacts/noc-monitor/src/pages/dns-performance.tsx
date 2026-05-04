@@ -154,11 +154,11 @@ async function fetchCoverage(range: string): Promise<CoverageData> {
   return res.json();
 }
 
-async function runTest(domain: string, siteId?: number): Promise<ManualTestData> {
+async function runTest(domain: string, siteId?: number, additionalResolver?: string): Promise<ManualTestData> {
   const res = await fetch("/api/dns-performance/test", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ domain, siteId }),
+    body: JSON.stringify({ domain, siteId, ...(additionalResolver ? { additionalResolver } : {}) }),
   });
   if (!res.ok) throw new Error("Failed to run test");
   return res.json();
@@ -263,6 +263,7 @@ export default function DnsPerformancePage() {
   const queryClient = useQueryClient();
   const [range, setRange] = useState("24h");
   const [manualDomain, setManualDomain] = useState("");
+  const [manualAdditionalResolver, setManualAdditionalResolver] = useState("");
   const [manualResult, setManualResult] = useState<ManualTestData | null>(null);
   const [liveTests, setLiveTests] = useState<Record<number, LiveTestState>>({});
 
@@ -285,7 +286,8 @@ export default function DnsPerformancePage() {
   });
 
   const testMut = useMutation({
-    mutationFn: ({ domain }: { domain: string }) => runTest(domain),
+    mutationFn: ({ domain, additionalResolver }: { domain: string; additionalResolver?: string }) =>
+      runTest(domain, undefined, additionalResolver || undefined),
     onSuccess: (data) => {
       setManualResult(data);
       queryClient.invalidateQueries({ queryKey: ["dns-performance-ranking"] });
@@ -827,8 +829,8 @@ export default function DnsPerformancePage() {
           <CardDescription>{t("dns.perf.manualDesc")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-end gap-3">
-            <div className="flex-1 space-y-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
               <Label>{t("dns.perf.manualDomain")}</Label>
               <Input
                 value={manualDomain}
@@ -837,13 +839,27 @@ export default function DnsPerformancePage() {
                 dir="ltr"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && manualDomain.trim() && !testMut.isPending) {
-                    testMut.mutate({ domain: manualDomain.trim() });
+                    testMut.mutate({ domain: manualDomain.trim(), additionalResolver: manualAdditionalResolver.trim() });
                   }
                 }}
               />
             </div>
+            <div className="space-y-1.5">
+              <Label className="flex items-center gap-1">
+                {t("dns.perf.additionalResolver")}
+                <span className="text-[10px] text-muted-foreground ml-1">{t("dns.perf.additionalResolverHint")}</span>
+              </Label>
+              <Input
+                value={manualAdditionalResolver}
+                onChange={(e) => setManualAdditionalResolver(e.target.value)}
+                placeholder={t("dns.perf.additionalResolverPlaceholder")}
+                dir="ltr"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end">
             <Button
-              onClick={() => testMut.mutate({ domain: manualDomain.trim() })}
+              onClick={() => testMut.mutate({ domain: manualDomain.trim(), additionalResolver: manualAdditionalResolver.trim() })}
               disabled={!manualDomain.trim() || testMut.isPending}
               className="gap-2"
             >

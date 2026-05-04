@@ -7,6 +7,8 @@ import { logger } from "../lib/logger";
 
 export type UserRole = "founder" | "admin" | "operator" | "viewer";
 export type UserStatus = "active" | "inactive";
+export type PresenceStatus = "online" | "offline" | "away" | "busy" | "in_work_shift";
+export type WorkStatus = "in_shift" | "off_shift" | "break" | "busy" | "available";
 
 export interface AuthUser {
   id: number;
@@ -19,12 +21,18 @@ export interface AuthUser {
   isFounder: boolean;
   status: UserStatus;
   lastLoginAt: string | null;
+  presenceStatus: PresenceStatus;
+  workStatus: WorkStatus;
+  lastSeenAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
 const SALT_ROUNDS = 12;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Mark user offline if not seen for 2 minutes */
+const OFFLINE_AFTER_MS = 2 * 60 * 1000;
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, SALT_ROUNDS);
@@ -135,9 +143,13 @@ export async function loginUser(usernameOrEmail: string, password: string): Prom
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
 
   await db.insert(sessionsTable).values({ userId: found.id, tokenHash, expiresAt });
-  await db.update(usersTable).set({ lastLoginAt: new Date() }).where(eq(usersTable.id, found.id));
+  await db.update(usersTable).set({
+    lastLoginAt: new Date(),
+    presenceStatus: "online",
+    lastSeenAt: new Date(),
+  }).where(eq(usersTable.id, found.id));
 
-  return { user: mapUser(found), token: rawToken };
+  return { user: mapUser({ ...found, presenceStatus: "online", lastSeenAt: new Date() }), token: rawToken };
 }
 
 export async function validateToken(rawToken: string): Promise<AuthUser | null> {
@@ -162,11 +174,68 @@ export async function validateToken(rawToken: string): Promise<AuthUser | null> 
 
 export async function logoutToken(rawToken: string): Promise<void> {
   const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+  // Find user before deleting session (to mark offline)
+  const [session] = await db.select().from(sessionsTable).where(eq(sessionsTable.tokenHash, tokenHash)).limit(1);
+  if (session) {
+    await db.update(usersTable).set({ presenceStatus: "offline", updatedAt: new Date() }).where(eq(usersTable.id, session.userId));
+  }
   await db.delete(sessionsTable).where(eq(sessionsTable.tokenHash, tokenHash));
 }
 
 export async function cleanupExpiredSessions(): Promise<void> {
   await db.delete(sessionsTable).where(lt(sessionsTable.expiresAt, new Date()));
+}
+
+/**
+ * Heartbeat: update lastSeenAt. Also computes auto-presence:
+ * if presenceStatus is "offline" or not set, flip to "online".
+ * Returns the updated user's presence fields.
+ */
+export async function heartbeat(userId: number): Promise<{ presenceStatus: string; workStatus: string }> {
+  const now = new Date();
+  const [row] = await db.select({
+    presenceStatus: usersTable.presenceStatus,
+    workStatus: usersTable.workStatus,
+  }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+
+  const currentPresence = row?.presenceStatus ?? "offline";
+  // If currently offline, restore to online on heartbeat
+  const newPresence = currentPresence === "offline" ? "online" : currentPresence;
+
+  await db.update(usersTable).set({
+    lastSeenAt: now,
+    presenceStatus: newPresence,
+    updatedAt: now,
+  }).where(eq(usersTable.id, userId));
+
+  return { presenceStatus: newPresence, workStatus: row?.workStatus ?? "off_shift" };
+}
+
+/**
+ * Change own presence/work status.
+ */
+export async function updatePresenceStatus(userId: number, data: {
+  presenceStatus?: PresenceStatus;
+  workStatus?: WorkStatus;
+}): Promise<void> {
+  const updateData: Record<string, unknown> = { updatedAt: new Date(), lastSeenAt: new Date() };
+  if (data.presenceStatus) updateData.presenceStatus = data.presenceStatus;
+  if (data.workStatus) updateData.workStatus = data.workStatus;
+  await db.update(usersTable).set(updateData).where(eq(usersTable.id, userId));
+}
+
+/**
+ * Auto-offline sweep: mark users offline if lastSeenAt > OFFLINE_AFTER_MS ago.
+ * Called periodically by a background interval.
+ */
+export async function sweepStalePresence(): Promise<void> {
+  const cutoff = new Date(Date.now() - OFFLINE_AFTER_MS);
+  await db.update(usersTable).set({ presenceStatus: "offline" }).where(
+    and(
+      eq(usersTable.status, "active"),
+      lt(usersTable.lastSeenAt, cutoff),
+    ),
+  );
 }
 
 function mapUser(user: {
@@ -180,6 +249,9 @@ function mapUser(user: {
   isFounder: boolean;
   status: string;
   lastLoginAt: Date | null;
+  presenceStatus?: string | null;
+  workStatus?: string | null;
+  lastSeenAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }): AuthUser {
@@ -194,6 +266,9 @@ function mapUser(user: {
     isFounder: user.isFounder,
     status: user.status as UserStatus,
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
+    presenceStatus: (user.presenceStatus as PresenceStatus) ?? "offline",
+    workStatus: (user.workStatus as WorkStatus) ?? "off_shift",
+    lastSeenAt: user.lastSeenAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   };

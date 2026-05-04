@@ -142,17 +142,36 @@ router.get("/dns-performance/sites", async (req, res) => {
   res.json({ range, sites: result });
 });
 
-// POST /api/dns-performance/test  — test all resolvers against a domain
+// POST /api/dns-performance/test  — test all resolvers + optional extra resolver
 router.post("/dns-performance/test", async (req, res) => {
   const domain = String(req.body?.domain ?? "").trim().replace(/^https?:\/\//, "").split("/")[0] ?? "";
   const siteId: number | null = Number.isFinite(Number(req.body?.siteId)) && req.body?.siteId != null
     ? Number(req.body.siteId) : null;
+  // Optional extra resolver address to test alongside the built-in/custom ones
+  const additionalResolver: string | null =
+    typeof req.body?.additionalResolver === "string" && req.body.additionalResolver.trim()
+      ? req.body.additionalResolver.trim()
+      : null;
+
   if (!domain) {
     res.status(400).json({ error: "domain is required" });
     return;
   }
 
   const all = await getAllResolvers();
+
+  // Inject the additional resolver if provided and not already in the list
+  if (additionalResolver) {
+    const { isValidResolverAddress } = await import("../monitoring/dns");
+    if (!isValidResolverAddress(additionalResolver)) {
+      res.status(400).json({ error: "additionalResolver must be a valid IPv4/IPv6 address" });
+      return;
+    }
+    const already = all.some((r) => r.address === additionalResolver);
+    if (!already) {
+      all.push({ id: -1, name: `Extra (${additionalResolver})`, address: additionalResolver, builtIn: false });
+    }
+  }
 
   const results = await Promise.all(
     all.map(async (entry) => {

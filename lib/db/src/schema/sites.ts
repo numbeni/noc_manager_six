@@ -33,6 +33,10 @@ export const sitesTable = pgTable("sites", {
   latestCurlDiagnosticAt: timestamp("latest_curl_diagnostic_at", {
     withTimezone: true,
   }),
+  // Per-site monitoring pause (separate from global monitoring pause)
+  monitoringPaused: boolean("monitoring_paused").notNull().default(false),
+  monitoringPausedAt: timestamp("monitoring_paused_at", { withTimezone: true }),
+  monitoringPausedBy: text("monitoring_paused_by"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -280,6 +284,10 @@ export const auditLogsTable = pgTable(
     action: text("action").notNull(),
     resource: text("resource").notNull(),
     resourceId: text("resource_id"),
+    // Human-readable entity name stored at time of logging (survives rename/delete)
+    entityName: text("entity_name"),
+    // If the action is related to a specific site, store its ID for filtering
+    siteId: integer("site_id"),
     details: text("details"),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
@@ -290,6 +298,7 @@ export const auditLogsTable = pgTable(
     actorIdx: index("audit_logs_actor_idx").on(t.actorId),
     actionIdx: index("audit_logs_action_idx").on(t.action),
     resourceIdx: index("audit_logs_resource_idx").on(t.resource),
+    siteIdx: index("audit_logs_site_idx").on(t.siteId),
   }),
 );
 

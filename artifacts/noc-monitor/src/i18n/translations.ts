@@ -915,6 +915,63 @@ const en: Dict = {
   "settings.notif.testDesc": "Fire a test browser notification to verify the setup.",
   "settings.notif.testSent": "Test notification sent!",
   "settings.notif.testNoPermission": "Browser permission not granted. Enable notifications first.",
+
+  // Presence & Work Status
+  "presence.online": "Online",
+  "presence.offline": "Offline",
+  "presence.away": "Away",
+  "presence.busy": "Busy",
+  "presence.in_work_shift": "In Work Shift",
+  "workStatus.in_shift": "In Shift",
+  "workStatus.off_shift": "Off Shift",
+  "workStatus.break": "On Break",
+  "workStatus.busy": "Busy",
+  "workStatus.available": "Available",
+  "users.col.presence": "Presence",
+  "users.col.workStatus": "Work Status",
+  "users.col.lastSeen": "Last Seen",
+  "presence.setStatus": "Set Status",
+  "presence.setWorkStatus": "Set Work Status",
+  "presence.statusUpdated": "Status updated",
+  "presence.statusFailed": "Could not update status",
+
+  // Audit — new filters + export
+  "audit.filterSite": "Site",
+  "audit.filterSitePlaceholder": "All sites",
+  "audit.colEntity": "Entity",
+  "audit.exportText": "Export as Text",
+  "audit.exporting": "Exporting…",
+
+  // Dashboard — per-site pause/resume
+  "dash.sitePause": "Pause Monitoring",
+  "dash.siteResume": "Resume Monitoring",
+  "dash.sitePaused": "Paused",
+  "dash.sitePausedBy": "Paused by",
+  "dash.sitePauseSuccess": "Site monitoring paused",
+  "dash.siteResumeSuccess": "Site monitoring resumed",
+  "dash.sitePauseError": "Could not pause site",
+  "dash.siteResumeError": "Could not resume site",
+  "ctx.site.pauseMonitoring": "Pause Monitoring",
+  "ctx.site.resumeMonitoring": "Resume Monitoring",
+
+  // Sites — fullscreen
+  "dash.sitesFullscreen": "Fullscreen",
+  "dash.sitesExitFullscreen": "Exit Fullscreen",
+
+  // Critical Summary Popup (post-login)
+  "critical.title": "Critical Events — Last Hour",
+  "critical.subtitle": "These events occurred while you were away.",
+  "critical.empty": "No critical events in the last hour.",
+  "critical.dismiss": "Dismiss",
+  "critical.viewIncidents": "View Incidents",
+  "critical.openIncidents": "{count} open incident(s)",
+  "critical.criticalCount": "{count} critical",
+  "critical.total": "{count} event(s) in the last hour",
+
+  // DNS Performance — additional resolver
+  "dns.perf.additionalResolver": "Additional Resolver (optional)",
+  "dns.perf.additionalResolverPlaceholder": "e.g. 178.22.122.100",
+  "dns.perf.additionalResolverHint": "Enter a custom IP to test alongside the built-in resolvers",
 };
 
 const fa: Dict = {
@@ -1813,6 +1870,63 @@ const fa: Dict = {
   "settings.notif.testDesc": "یک اعلان آزمایشی در مرورگر ارسال کنید تا تنظیمات را تأیید کنید.",
   "settings.notif.testSent": "اعلان آزمایشی ارسال شد!",
   "settings.notif.testNoPermission": "مجوز مرورگر اعطا نشده. ابتدا اعلان‌ها را فعال کنید.",
+
+  // وضعیت حضور و شیفت کاری
+  "presence.online": "آنلاین",
+  "presence.offline": "آفلاین",
+  "presence.away": "دور",
+  "presence.busy": "مشغول",
+  "presence.in_work_shift": "در شیفت کاری",
+  "workStatus.in_shift": "در شیفت",
+  "workStatus.off_shift": "خارج از شیفت",
+  "workStatus.break": "در استراحت",
+  "workStatus.busy": "مشغول",
+  "workStatus.available": "در دسترس",
+  "users.col.presence": "حضور",
+  "users.col.workStatus": "وضعیت کاری",
+  "users.col.lastSeen": "آخرین مشاهده",
+  "presence.setStatus": "تنظیم وضعیت",
+  "presence.setWorkStatus": "تنظیم وضعیت کاری",
+  "presence.statusUpdated": "وضعیت به‌روز شد",
+  "presence.statusFailed": "به‌روزرسانی وضعیت ناموفق بود",
+
+  // لاگ حسابرسی — فیلتر جدید + صادرکردن
+  "audit.filterSite": "سایت",
+  "audit.filterSitePlaceholder": "همه سایت‌ها",
+  "audit.colEntity": "موجودیت",
+  "audit.exportText": "خروجی متنی",
+  "audit.exporting": "در حال صادر کردن…",
+
+  // داشبورد — توقف/ادامه پایش هر سایت
+  "dash.sitePause": "توقف پایش",
+  "dash.siteResume": "ادامه پایش",
+  "dash.sitePaused": "متوقف",
+  "dash.sitePausedBy": "توسط",
+  "dash.sitePauseSuccess": "پایش سایت متوقف شد",
+  "dash.siteResumeSuccess": "پایش سایت از سر گرفته شد",
+  "dash.sitePauseError": "توقف سایت ناموفق بود",
+  "dash.siteResumeError": "ادامه سایت ناموفق بود",
+  "ctx.site.pauseMonitoring": "توقف پایش",
+  "ctx.site.resumeMonitoring": "ادامه پایش",
+
+  // سایت‌ها — تمام‌صفحه
+  "dash.sitesFullscreen": "تمام‌صفحه",
+  "dash.sitesExitFullscreen": "خروج از تمام‌صفحه",
+
+  // پاپ‌آپ رویدادهای بحرانی (بعد از ورود)
+  "critical.title": "رویدادهای بحرانی — یک ساعت گذشته",
+  "critical.subtitle": "این رویدادها در غیاب شما رخ داده‌اند.",
+  "critical.empty": "هیچ رویداد بحرانی در یک ساعت گذشته وجود ندارد.",
+  "critical.dismiss": "بستن",
+  "critical.viewIncidents": "مشاهده حوادث",
+  "critical.openIncidents": "{count} حادثه باز",
+  "critical.criticalCount": "{count} بحرانی",
+  "critical.total": "{count} رویداد در یک ساعت گذشته",
+
+  // عملکرد DNS — resolver اضافی
+  "dns.perf.additionalResolver": "Resolver اضافی (اختیاری)",
+  "dns.perf.additionalResolverPlaceholder": "مثلاً 178.22.122.100",
+  "dns.perf.additionalResolverHint": "یک IP سفارشی برای تست در کنار Resolverهای پیش‌فرض وارد کنید",
 };
 
 export const TRANSLATIONS: Record<Lang, Dict> = { en, fa };

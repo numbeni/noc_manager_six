@@ -256,7 +256,8 @@ export default function UsersPage() {
                 <TableHead className="hidden sm:table-cell">{t("users.col.username")}</TableHead>
                 <TableHead>{t("users.col.role")}</TableHead>
                 <TableHead className="hidden md:table-cell">{t("users.col.status")}</TableHead>
-                <TableHead className="hidden lg:table-cell">{t("users.col.lastLogin")}</TableHead>
+                <TableHead className="hidden lg:table-cell">{t("users.col.presence")}</TableHead>
+                <TableHead className="hidden xl:table-cell">{t("users.col.lastLogin")}</TableHead>
                 <TableHead className="w-32">{t("users.col.actions")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -295,7 +296,27 @@ export default function UsersPage() {
                       {u.status === "active" ? t("auth.status.active") : t("auth.status.disabled")}
                     </Badge>
                   </TableCell>
-                  <TableCell className="hidden lg:table-cell text-xs text-muted-foreground">
+                  <TableCell className="hidden lg:table-cell">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`h-2 w-2 rounded-full flex-shrink-0 ${
+                          u.presenceStatus === "online" ? "bg-green-500 animate-pulse" :
+                          u.presenceStatus === "away" ? "bg-yellow-500" :
+                          u.presenceStatus === "busy" ? "bg-red-500" :
+                          "bg-gray-400"
+                        }`}
+                      />
+                      <span className="text-xs text-muted-foreground">
+                        {u.presenceStatus ? t(`presence.${u.presenceStatus}`) : t("presence.offline")}
+                      </span>
+                      {u.workStatus && u.workStatus !== "off_shift" && (
+                        <span className="text-[10px] text-muted-foreground border border-border rounded px-1">
+                          {t(`workStatus.${u.workStatus}`)}
+                        </span>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden xl:table-cell text-xs text-muted-foreground">
                     {u.lastLoginAt
                       ? formatDistanceToNow(new Date(u.lastLoginAt), { addSuffix: true })
                       : t("common.never")}
@@ -339,7 +360,7 @@ export default function UsersPage() {
               ))}
               {!loading && users.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                     {t("auth.noUsers")}
                   </TableCell>
                 </TableRow>

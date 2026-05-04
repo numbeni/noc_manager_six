@@ -160,6 +160,9 @@ async function buildSiteStatus(site: Site) {
     lastSuccessAt: site.lastSuccessAt
       ? site.lastSuccessAt.toISOString()
       : null,
+    monitoringPaused: site.monitoringPaused,
+    monitoringPausedAt: site.monitoringPausedAt ? site.monitoringPausedAt.toISOString() : null,
+    monitoringPausedBy: site.monitoringPausedBy ?? null,
     ...base,
     overallStatus: displayStatus,
     consecutiveFailures,
@@ -945,6 +948,151 @@ router.post("/sites/:id/run-check", async (req, res) => {
     errorMessage: check.errorMessage,
     blockedReason: check.blockedReason,
   });
+});
+
+// ---------------------------------------------------------------------------
+// Per-site pause / resume monitoring
+// PATCH /sites/:id/pause   — pause monitoring for a single site
+// PATCH /sites/:id/resume  — resume monitoring for a single site
+// ---------------------------------------------------------------------------
+
+router.patch("/sites/:id/pause", async (req, res) => {
+  const id = Number(req.params["id"]);
+  if (!Number.isFinite(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  // Only founder/admin/operator can pause
+  const role = req.user?.role;
+  if (role !== "founder" && role !== "admin" && role !== "operator") {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+  const rows = await db.select().from(sitesTable).where(eq(sitesTable.id, id)).limit(1);
+  const site = rows[0];
+  if (!site) {
+    res.status(404).json({ error: "Site not found" });
+    return;
+  }
+  if (site.monitoringPaused) {
+    res.status(400).json({ error: "Site monitoring is already paused" });
+    return;
+  }
+  const [updated] = await db.update(sitesTable).set({
+    monitoringPaused: true,
+    monitoringPausedAt: new Date(),
+    monitoringPausedBy: req.user?.username ?? null,
+  }).where(eq(sitesTable.id, id)).returning();
+  if (!updated) {
+    res.status(500).json({ error: "Failed to pause site" });
+    return;
+  }
+  logEvent("info", "monitor", `Site monitoring paused: ${site.name} by ${req.user?.username}`);
+  void auditFromRequest(req, {
+    action: "pause_site",
+    resource: "site",
+    resourceId: String(id),
+    entityName: site.name,
+    siteId: id,
+    details: { siteName: site.name, siteUrl: site.url },
+  });
+  res.json({ success: true, siteId: id, monitoringPaused: true });
+});
+
+router.patch("/sites/:id/resume", async (req, res) => {
+  const id = Number(req.params["id"]);
+  if (!Number.isFinite(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const role = req.user?.role;
+  if (role !== "founder" && role !== "admin" && role !== "operator") {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+  const rows = await db.select().from(sitesTable).where(eq(sitesTable.id, id)).limit(1);
+  const site = rows[0];
+  if (!site) {
+    res.status(404).json({ error: "Site not found" });
+    return;
+  }
+  if (!site.monitoringPaused) {
+    res.status(400).json({ error: "Site monitoring is not paused" });
+    return;
+  }
+  const [updated] = await db.update(sitesTable).set({
+    monitoringPaused: false,
+    monitoringPausedAt: null,
+    monitoringPausedBy: null,
+  }).where(eq(sitesTable.id, id)).returning();
+  if (!updated) {
+    res.status(500).json({ error: "Failed to resume site" });
+    return;
+  }
+  logEvent("info", "monitor", `Site monitoring resumed: ${site.name} by ${req.user?.username}`);
+  void auditFromRequest(req, {
+    action: "resume_site",
+    resource: "site",
+    resourceId: String(id),
+    entityName: site.name,
+    siteId: id,
+    details: { siteName: site.name, siteUrl: site.url },
+  });
+  res.json({ success: true, siteId: id, monitoringPaused: false });
+});
+
+// ---------------------------------------------------------------------------
+// Bulk pause / resume
+// ---------------------------------------------------------------------------
+
+router.post("/sites/bulk-pause", async (req, res) => {
+  const raw = req.body?.ids;
+  if (!Array.isArray(raw) || raw.length === 0) {
+    res.status(400).json({ error: "ids must be a non-empty array" });
+    return;
+  }
+  const role = req.user?.role;
+  if (role !== "founder" && role !== "admin" && role !== "operator") {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+  const ids = Array.from(new Set(raw.map(Number).filter(Number.isFinite)));
+  await db.update(sitesTable).set({
+    monitoringPaused: true,
+    monitoringPausedAt: new Date(),
+    monitoringPausedBy: req.user?.username ?? null,
+  }).where(inArray(sitesTable.id, ids));
+  void auditFromRequest(req, {
+    action: "bulk_pause_sites",
+    resource: "site",
+    details: { ids, count: ids.length },
+  });
+  res.json({ success: true, paused: ids.length });
+});
+
+router.post("/sites/bulk-resume", async (req, res) => {
+  const raw = req.body?.ids;
+  if (!Array.isArray(raw) || raw.length === 0) {
+    res.status(400).json({ error: "ids must be a non-empty array" });
+    return;
+  }
+  const role = req.user?.role;
+  if (role !== "founder" && role !== "admin" && role !== "operator") {
+    res.status(403).json({ error: "forbidden" });
+    return;
+  }
+  const ids = Array.from(new Set(raw.map(Number).filter(Number.isFinite)));
+  await db.update(sitesTable).set({
+    monitoringPaused: false,
+    monitoringPausedAt: null,
+    monitoringPausedBy: null,
+  }).where(inArray(sitesTable.id, ids));
+  void auditFromRequest(req, {
+    action: "bulk_resume_sites",
+    resource: "site",
+    details: { ids, count: ids.length },
+  });
+  res.json({ success: true, resumed: ids.length });
 });
 
 export default router;

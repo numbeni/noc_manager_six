@@ -7,6 +7,7 @@ import {
   type ResolverEntry,
 } from "../monitoring/dns";
 import { logEvent } from "../monitoring/logger";
+import { auditFromRequest } from "../services/audit";
 
 const router: IRouter = Router();
 
@@ -102,6 +103,11 @@ router.post("/dns-resolvers", async (req, res) => {
       `Added ${added.length} custom DNS resolver(s)`,
       { details: { added: added.map((a) => a.address) } },
     );
+    void auditFromRequest(req, {
+      action: "add_dns_resolvers",
+      resource: "dns_resolver",
+      details: { added: added.map((a) => ({ name: a.name, address: a.address })), count: added.length },
+    });
   }
   res.json({ added, skipped });
 });
@@ -124,6 +130,12 @@ router.delete("/dns-resolvers/:id", async (req, res) => {
   }
   await db.delete(dnsResolversTable).where(eq(dnsResolversTable.id, id));
   logEvent("info", "dns", `Removed custom DNS resolver ${target.address}`);
+  void auditFromRequest(req, {
+    action: "delete_dns_resolver",
+    resource: "dns_resolver",
+    resourceId: String(id),
+    details: { name: target.name, address: target.address },
+  });
   res.status(204).send();
 });
 

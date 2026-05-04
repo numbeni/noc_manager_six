@@ -3,6 +3,7 @@ import { logger } from "./lib/logger";
 import { startMonitoringScheduler } from "./monitoring/engine";
 import { loadSitesFromFile } from "./monitoring/sites-loader";
 import { getSettings } from "./services/settings";
+import { sweepStalePresence, cleanupExpiredSessions } from "./services/auth";
 
 const rawPort = process.env["PORT"];
 
@@ -41,4 +42,14 @@ app.listen(port, async (err) => {
     "Monitor interval resolved",
   );
   startMonitoringScheduler(settings.monitorIntervalMs);
+
+  // Sweep stale presence every 60s (marks users offline after 2 min of no heartbeat)
+  setInterval(() => {
+    sweepStalePresence().catch((err) => logger.warn({ err }, "sweepStalePresence failed"));
+  }, 60_000);
+
+  // Clean up expired sessions every 6 hours
+  setInterval(() => {
+    cleanupExpiredSessions().catch((err) => logger.warn({ err }, "cleanupExpiredSessions failed"));
+  }, 6 * 60 * 60 * 1000);
 });
